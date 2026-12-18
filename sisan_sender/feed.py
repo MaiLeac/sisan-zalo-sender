@@ -155,8 +155,17 @@ def photos(room):
         require(len(set(ids)) == len(ids) >= 2, "INVALID_ALBUM")
         with ThreadPoolExecutor(max_workers=3) as pool:
             files = list(pool.map(lambda pair: download(pair, tmp), enumerate(ids, 1)))
-        require(len(set(h for _, h in files)) == len(ids), "DUPLICATE_PHOTO")
-        yield files
+        seen, unique_files, unique_ids = set(), [], []
+        for fid, (path, digest) in zip(ids, files):
+            if digest in seen:
+                Path(path).unlink(missing_ok=True)
+                continue
+            seen.add(digest)
+            unique_files.append((path, digest))
+            unique_ids.append(fid)
+        require(len(unique_files) >= 2, "DUPLICATE_PHOTO")
+        room["ids"] = unique_ids
+        yield unique_files
     finally:
         # Retain the files if Zalo may still be reading them after an interruption.
         if (not room.get("staging") or room.get("album")) and tmp.exists():

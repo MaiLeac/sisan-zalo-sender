@@ -231,6 +231,31 @@ class Tests(unittest.TestCase):
                 room_done["album"] = {"id": A["id"]}
             self.assertFalse(cleaned_dir.exists())
 
+    def test_duplicate_photo_dedup(self):
+        def fake_download_dup(pair, directory):
+            idx, _fid = pair
+            p = directory / f"{idx:03d}.jpg"
+            p.write_bytes(b"same-image" if idx in (1, 3) else b"other-image")
+            return str(p), "same-hash" if idx in (1, 3) else "other-hash"
+
+        room_dup = dict(ROOM, ids=["a" * 16, "b" * 16, "c" * 16])
+        with patch.object(feed, "DATA", Path(self.tmp.name)), patch.object(feed, "download", side_effect=fake_download_dup):
+            with feed.photos(room_dup) as files:
+                self.assertEqual(len(files), 2)
+                self.assertEqual(len(room_dup["ids"]), 2)
+
+        def fake_download_all_same(pair, directory):
+            idx, _fid = pair
+            p = directory / f"{idx:03d}.jpg"
+            p.write_bytes(b"identical")
+            return str(p), "identical-hash"
+
+        room_all_same = dict(ROOM, ids=["a" * 16, "b" * 16])
+        with patch.object(feed, "DATA", Path(self.tmp.name)), patch.object(feed, "download", side_effect=fake_download_all_same):
+            with self.assertRaisesRegex(ValueError, "DUPLICATE_PHOTO"):
+                with feed.photos(room_all_same):
+                    pass
+
     def test_feed_parse_and_plan(self):
         header = "QUẬN,ĐỊA CHỈ,PHÒNG,GIÁ THUÊ,ĐẶC ĐIỂM PHÒNG,PHÍ DỊCH VỤ,Tình Trạng,Media Folder ID,Media Status,Media Image IDs\n"
         ok_row = (
