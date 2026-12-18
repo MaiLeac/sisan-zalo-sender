@@ -26,3 +26,4 @@ python -B -m unittest discover -s sisan_sender -v
 3. **Không tự gửi lại mù:** Pha `UPLOAD_STARTED` chưa có bằng chứng `ALBUM_PASS` phải dừng `BLOCKED` để soát thủ công, không xóa hàng đợi hay retry tự động; giữ thư mục ảnh staging khi gián đoạn để tránh lỗi xử lý ảnh trên Zalo.
 4. **Không công khai CDP:** Giữ cổng `9223` chỉ nghe `127.0.0.1`, không dùng `--no-sandbox`.
 5. **Đồng bộ tài liệu & Git:** Khi đổi lệnh kiểm tra hay đường dẫn, sửa đồng bộ `AGENTS.md` và `README.md` trong cùng commit.
+6. **Sao lưu ngoài Git lên Google Drive:** Khi cập nhật cấu hình/dữ liệu tại `SISAN_HOME` (`~/.sisan-sender`: `config.json`, `legacy-keys.json*`, `telegram_sender_config.json`, `state/queue.sqlite`), sao lưu ngay bản mới nhất lên Google Drive (`Antigravity-Backups/sisan-zalo-sender/` qua `gdrive`) để khôi phục nhanh khi đổi máy.
