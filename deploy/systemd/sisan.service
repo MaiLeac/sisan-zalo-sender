@@ -1,0 +1,15 @@
+[Unit]
+Description=Sisan Zalo sender on a dedicated Linux desktop
+After=graphical-session.target network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.sisan-sender/sisan.env
+WorkingDirectory=%h/sisan-zalo-sender/sisan_sender
+ExecStart=%h/sisan-zalo-sender/.venv/bin/python -B runtime.py
+Restart=on-failure
+RestartSec=10
+UMask=0077
+
+[Install]
+WantedBy=default.target

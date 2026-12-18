@@ -1,0 +1,13 @@
+{
+  "name": "Sisan · offline development",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "postCreateCommand": "python -m pip install -r requirements.txt && python -B -m unittest discover -s sisan_sender -v",
+  "portsAttributes": {
+    "9223": {
+      "onAutoForward": "ignore"
+    }
+  },
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "sheet_id": "REPLACE_WITH_SHEET_ID",
+  "targets": {
+    "Test": [
+      "g10001"
+    ],
+    "Example CTV": [
+      "g10002"
+    ],
+    "Example District": [
+      "g10003"
+    ]
+  },
+  "routes": [
+    {
+      "label": "CTV",
+      "group": "Example CTV"
+    },
+    {
+      "district": "Example",
+      "group": "Example District"
+    }
+  ]
+}

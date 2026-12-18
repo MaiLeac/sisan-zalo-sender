@@ -1,0 +1,14 @@
+[Unit]
+Description=Sisan Chromium on private desktop
+After=graphical-session.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.sisan-sender/sisan.env
+ExecStart=/usr/bin/chromium --user-data-dir=${SISAN_PROFILE} --remote-debugging-address=127.0.0.1 --remote-debugging-port=9223 --no-first-run --window-size=1120,780 https://chat.zalo.me/
+Restart=on-failure
+RestartSec=10
+UMask=0077
+
+[Install]
+WantedBy=default.target
