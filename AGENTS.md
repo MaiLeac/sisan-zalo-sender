@@ -21,6 +21,7 @@ python -B -m unittest discover -s sisan_sender -v
 ```
 
 ## Luật cứng
+- **Tìm vàng.** So mẫu retry với ledger, ghi cơ chế dùng/bỏ trong commit. Thử offline bằng giao dịch giả bị ngắt sau UPLOAD_STARTED. Loại cách gửi lại khi chưa có ALBUM_PASS, phải giữ BLOCKED.
 1. **Không bí mật trong Git:** Tuyệt đối không commit token Telegram, `sheet_id` thật, ID/tên nhóm Zalo thật, dữ liệu phòng, ảnh, phiên trình duyệt (`profile/`) hay `queue.sqlite`. Toàn bộ đặt ngoài repo tại `SISAN_HOME` (mặc định `~/.sisan-sender`).
 2. **Không gửi thật từ Codespaces/CI:** Codespaces chỉ dùng sửa mã và chạy test offline theo điều khoản GitHub; `require_sender()` chặn mọi lệnh gửi khi có `CODESPACES` hoặc `CI`.
 3. **Không tự gửi lại mù:** Pha `UPLOAD_STARTED` chưa có bằng chứng `ALBUM_PASS` phải dừng `BLOCKED` để soát thủ công, không xóa hàng đợi hay retry tự động; giữ thư mục ảnh staging khi gián đoạn để tránh lỗi xử lý ảnh trên Zalo.
