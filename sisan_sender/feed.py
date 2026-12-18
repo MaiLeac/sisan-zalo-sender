@@ -129,8 +129,13 @@ def download(index_id, directory):
         stream=True,
         timeout=(8, 30),
     ) as resp:
+        if resp.status_code in {429, 500, 502, 503, 504}:
+            raise requests.exceptions.ConnectionError(f"DRIVE_HTTP_{resp.status_code}")
         resp.raise_for_status()
-        require(resp.headers.get("Content-Type", "").split(";")[0] in {"image/jpeg", "image/png"}, "NOT_IMAGE")
+        ct = resp.headers.get("Content-Type", "").split(";")[0].strip().lower()
+        if ct == "text/html":
+            raise requests.exceptions.ConnectionError("DRIVE_RATE_LIMIT")
+        require(ct in {"image/jpeg", "image/png"}, "NOT_IMAGE")
         with path.open("xb") as f:
             for chunk in resp.iter_content(65536):
                 require(f.tell() + len(chunk) <= 25 * 1024 * 1024, "OVERSIZE")

@@ -287,6 +287,33 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "GROUP_ID_UNVERIFIED"):
             transaction.snapshot(FakePage("g99999", empty_state), tx_empty)
 
+    def test_drive_temporary_html_is_retried_not_blocked(self):
+        class FakeResp:
+            def __init__(self, status_code, ct):
+                self.status_code = status_code
+                self.headers = {"Content-Type": ct}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def raise_for_status(self):
+                pass
+
+        with patch("feed.requests.get", return_value=FakeResp(200, "text/html; charset=utf-8")):
+            with self.assertRaises(feed.requests.exceptions.ConnectionError):
+                feed.download((1, "A" * 20), Path(self.tmp.name))
+
+        with patch("feed.requests.get", return_value=FakeResp(429, "text/plain")):
+            with self.assertRaises(feed.requests.exceptions.ConnectionError):
+                feed.download((1, "A" * 20), Path(self.tmp.name))
+
+        with patch("feed.requests.get", return_value=FakeResp(200, "application/pdf")):
+            with self.assertRaisesRegex(ValueError, "NOT_IMAGE"):
+                feed.download((1, "A" * 20), Path(self.tmp.name))
+
     def test_feed_parse_and_plan(self):
         header = "QUẬN,ĐỊA CHỈ,PHÒNG,GIÁ THUÊ,ĐẶC ĐIỂM PHÒNG,PHÍ DỊCH VỤ,Tình Trạng,Media Folder ID,Media Status,Media Image IDs\n"
         ok_row = (
