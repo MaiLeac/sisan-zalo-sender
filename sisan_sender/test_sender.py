@@ -256,6 +256,37 @@ class Tests(unittest.TestCase):
                 with feed.photos(room_all_same):
                     pass
 
+    def test_empty_chat_baseline_and_gid_fallback(self):
+        class FakePage:
+            def __init__(self, gid, state):
+                self.gid = gid
+                self.state = state
+
+            def js(self, _expr):
+                return self.state
+
+        empty_state = dict(
+            fallback=False,
+            visible=True,
+            editable=True,
+            online=True,
+            group="Test",
+            active=True,
+            draft="",
+            raw="",
+            preview=False,
+            rows=[],
+        )
+        tx_empty = dict(TX, before=dict(ids=[], q=[], last=""))
+        _, got_gid = transaction.snapshot(FakePage(GID, empty_state), tx_empty)
+        self.assertEqual(got_gid, GID)
+        self.assertEqual(transaction.baseline(empty_state), dict(last="", ids=[], q=[]))
+        self.assertEqual(transaction.proof(dict(rows=[A], draft=""), tx_empty)["id"], A["id"])
+        self.assertEqual(transaction.proof(dict(rows=[A, C], draft=""), tx_empty, True)["id"], C["id"])
+
+        with self.assertRaisesRegex(ValueError, "GROUP_ID_UNVERIFIED"):
+            transaction.snapshot(FakePage("g99999", empty_state), tx_empty)
+
     def test_feed_parse_and_plan(self):
         header = "QUẬN,ĐỊA CHỈ,PHÒNG,GIÁ THUÊ,ĐẶC ĐIỂM PHÒNG,PHÍ DỊCH VỤ,Tình Trạng,Media Folder ID,Media Status,Media Image IDs\n"
         ok_row = (

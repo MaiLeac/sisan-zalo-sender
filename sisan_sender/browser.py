@@ -50,6 +50,7 @@ class Page:
         )
         self.seq = 0
         self.choosers = []
+        self.gid = None
 
     def close(self):
         self.ws.close()
@@ -81,6 +82,8 @@ class Page:
         probe = self.js(PROBE)
         require(probe["visible"] and probe["ready"], "TAB_HIDDEN")
         if probe["group"] == group:
+            if len(TARGETS[group]) == 1:
+                self.gid = TARGETS[group][0]
             return
         # Only write to the search box. Never press Enter or pick a fuzzy result.
         arg = json.dumps(group)
@@ -118,11 +121,13 @@ class Page:
           return ids})"""
         )
         last = None
+        selected_gid = None
         for _ in range(32):
             time.sleep(0.25)
             ids = self.js(expr + "(false)")
             if ids == last and len(ids) == 1 and ids[0] in TARGETS[group]:
                 require(self.js(expr + "(true)") is True, "GROUP_CHANGED")
+                selected_gid = ids[0]
                 break
             last = ids
         else:
@@ -130,6 +135,7 @@ class Page:
         for _ in range(40):
             time.sleep(0.25)
             if self.js(PROBE)["group"] == group:
+                self.gid = selected_gid
                 return
         raise ValueError("NAVIGATION_FAILED")
 

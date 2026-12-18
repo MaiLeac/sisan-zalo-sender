@@ -33,15 +33,22 @@ def snapshot(page, tx):
     require(s["online"], "OFFLINE")
     ids = [x["id"] for x in s["rows"] if x["id"]]
     gids = {i.split("_")[-1] for i in ids if "_g" in i}
-    require(len(gids) == 1 and gids.issubset(TARGETS[tx["group"]]), "GROUP_ID_UNVERIFIED")
-    (gid,) = gids
+    if gids:
+        require(len(gids) == 1 and gids.issubset(TARGETS[tx["group"]]), "GROUP_ID_UNVERIFIED")
+        (gid,) = gids
+    else:
+        gid = getattr(page, "gid", None)
+        require(gid in TARGETS[tx["group"]], "GROUP_ID_UNVERIFIED")
     require(tx.get("gid", gid) == gid, "GROUP_SWITCH")
     return s, gid
 
 
 def baseline(s):
     rows = s["rows"]
-    require(rows and rows[-1]["id"] and not rows[-1]["loading"] and not s["draft"], "UNSAFE_BASELINE")
+    require(not s["draft"], "UNSAFE_BASELINE")
+    if not rows:
+        return dict(last="", ids=[], q=[])
+    require(rows[-1]["id"] and not rows[-1]["loading"], "UNSAFE_BASELINE")
     return dict(
         last=rows[-1]["id"],
         ids=[r["id"] for r in rows if r["id"]],
@@ -51,10 +58,13 @@ def baseline(s):
 
 def proof(s, tx, after=False):
     before, rows = tx["before"], s["rows"]
-    indices = [i for i, r in enumerate(rows) if r["id"] == before["last"]]
-    if len(indices) != 1:
-        return
-    fresh = rows[indices[0] + 1 :]
+    if before["last"] == "":
+        fresh = rows
+    else:
+        indices = [i for i, r in enumerate(rows) if r["id"] == before["last"]]
+        if len(indices) != 1:
+            return
+        fresh = rows[indices[0] + 1 :]
     require(len(fresh) <= 1 + int(after), "OTHER_OUTGOING")
     if len(fresh) != 1 + int(after):
         return
