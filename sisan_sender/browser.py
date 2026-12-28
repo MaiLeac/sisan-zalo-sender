@@ -187,7 +187,13 @@ def ensure_window():
 
     if not owners():
         PROFILE.mkdir(mode=0o700, parents=True, exist_ok=True)
-        exe = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft/Edge/Application/msedge.exe"
+        candidates = [
+            Path(os.environ["ProgramFiles(x86)"]) / "Microsoft/Edge/Application/msedge.exe",
+            Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Microsoft/Edge/Application/msedge.exe",
+            Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Google/Chrome/Application/chrome.exe",
+            Path(os.environ["ProgramFiles(x86)"]) / "Google/Chrome/Application/chrome.exe",
+        ]
+        exe = next((p for p in candidates if p.is_file()), candidates[0])
         subprocess.Popen(
             [
                 str(exe),
