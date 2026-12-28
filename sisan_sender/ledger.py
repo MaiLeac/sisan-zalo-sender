@@ -40,7 +40,8 @@ def db(directory=DATA):
     create table if not exists jobs(id text primary key, mode text, state text, note text default '', created real);
     create unique index if not exists one_active on jobs((1)) where state not in ('DONE','STOPPED');
     create table if not exists tasks(id integer primary key, job text, dedupe text, phase text, data text);
-    create unique index if not exists once_only on tasks(dedupe) where phase!='CANCELLED';
+    drop index if exists once_only;
+    create unique index if not exists once_per_job on tasks(job, dedupe) where phase!='CANCELLED';
     create table if not exists events(id integer primary key, task integer, stamp real, phase text, data text);
     create table if not exists outbox(id integer primary key, body text);
     create table if not exists meta(k text primary key,v text);
@@ -63,12 +64,21 @@ def tested(c):
     )
 
 
-def prepare(c, rooms, mode, legacy, mapping=None):
+def prepare(c, rooms, mode, legacy, mapping=None, resend=False):
     require(mode in ("TEST", "LIVE"), "MODE")
     require(mode == "TEST" or tested(c), "TEST_REQUIRED")
     old = current(c)
     require(not old or old["state"] in ("DONE", "STOPPED"), "ACTIVE_JOB")
-    used = legacy | {r[0] for r in c.execute("select dedupe from tasks where phase!='CANCELLED'")}
+    if resend:
+        # Never re-enqueue tasks stuck in an unverified in-flight phase.
+        used = {
+            r[0]
+            for r in c.execute(
+                "select dedupe from tasks where phase in ('UPLOAD_STARTED','ALBUM_PASS','DRAFT_STARTED','CAPTION_STARTED')"
+            )
+        }
+    else:
+        used = legacy | {r[0] for r in c.execute("select dedupe from tasks where phase!='CANCELLED'")}
     if mode == "TEST":
         candidates = (("Test", r) for r in rooms.values())
     else:
@@ -80,7 +90,10 @@ def prepare(c, rooms, mode, legacy, mapping=None):
         if k in used:
             continue
         used.add(k)
-        todo.append((k, dict(**r, group=group, source=fingerprint(r))))
+        tx = dict(**r, group=group, source=fingerprint(r))
+        if resend:
+            tx["resend"] = True
+        todo.append((k, tx))
         if mode == "TEST":
             break
     require(todo, "NO_NEW_ROOMS")

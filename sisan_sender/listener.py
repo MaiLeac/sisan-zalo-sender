@@ -9,7 +9,7 @@ import ledger
 from settings import HOME, require_sender
 from worker import exclusive, reason
 
-HELP = "/prepare_test · /prepare · /confirm MÃ · /status · /pause · /resume · /stop · /report"
+HELP = "/prepare_test · /prepare · /prepare_all · /confirm MÃ · /status · /pause · /resume · /stop · /report"
 
 
 def credentials():
@@ -43,7 +43,7 @@ def process(c, update, chat, legacy):
     )
     command = m.get("text", "").strip() if allowed else ""
     rooms = None
-    if command in ("/prepare_test", "/prepare"):
+    if command in ("/prepare_test", "/prepare", "/prepare_all"):
         try:
             rooms, _ = fetch()
         except Exception:
@@ -56,7 +56,13 @@ def process(c, update, chat, legacy):
             c.execute("savepoint cmd")
             try:
                 if rooms is not None:
-                    ledger.prepare(c, rooms, "TEST" if command == "/prepare_test" else "LIVE", legacy)
+                    ledger.prepare(
+                        c,
+                        rooms,
+                        "TEST" if command == "/prepare_test" else "LIVE",
+                        legacy,
+                        resend=command == "/prepare_all",
+                    )
                 elif command == "/feed_unavailable":
                     raise ValueError("SHEETS_UNAVAILABLE")
                 elif command not in ("/start", "/status", "/progress", "/report"):

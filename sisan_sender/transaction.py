@@ -145,7 +145,7 @@ def picker(page, tx, files, checkpoint):
     try:
         before, gid = snapshot(page, tx)
         base = baseline(before)
-        require(not any(r["caption"] for r in before["rows"]), "CAPTION_ALREADY_VISIBLE")
+        require(tx.get("resend") or not any(r["caption"] for r in before["rows"]), "CAPTION_ALREADY_VISIBLE")
         tx.update(before=base, gid=gid, hashes=[h for _, h in files])
         require(len(files) == len(tx["ids"]) == len(set(tx["hashes"])), "FILES_CHANGED")
         page.choosers.clear()

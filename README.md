@@ -18,7 +18,7 @@ sisan-zalo-sender/
 │   ├── transaction.py              # Chọn album qua file chooser, bắt lỗi xử lý ảnh Zalo, xác minh DOM
 │   ├── ledger.py                   # SQLite làm nguồn trạng thái duy nhất, chống gửi trùng
 │   ├── worker.py                   # Bộ gửi đơn luồng, không tự retry ghi khi UPLOAD_STARTED
-│   ├── listener.py                 # Nhận lệnh Telegram (/prepare_test, /prepare, /confirm, /pause, /resume, /stop, /report)
+│   ├── listener.py                 # Nhận lệnh Telegram (/prepare_test, /prepare, /prepare_all, /confirm, /pause, /resume, /stop, /report)
 │   ├── runtime.py                  # Giám sát worker + listener và sao lưu checkpoint SQLite (tùy chọn)
 │   └── test_sender.py              # Bộ kiểm thử offline
 ├── deploy/

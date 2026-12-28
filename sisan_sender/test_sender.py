@@ -330,6 +330,111 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "FEED_SCHEMA"):
             feed.parse("BAD,HEADER\n1,2\n")
 
+    def test_prepare_all_resends_passed_and_blocks_inflight(self):
+        import listener
+
+        # Pass TEST gate first
+        s = dict(rows=[dict(id="old"), A], draft="")
+        tx = TX.copy()
+        ledger.advance(self.c, 1, "UPLOAD_STARTED", tx)
+        tx["album"] = transaction.proof(s, tx)
+        for phase in ("ALBUM_PASS", "DRAFT_STARTED", "CAPTION_STARTED"):
+            ledger.advance(self.c, 1, phase, tx)
+        s["rows"].append(C)
+        tx["receipt"] = transaction.proof(s, tx, True)
+        ledger.advance(self.c, 1, "PASS", tx)
+        worker.step(self.c)
+
+        # Simulate a legacy database that still has the old global once_only index
+        self.c.execute("drop index if exists once_per_job")
+        self.c.execute("create unique index once_only on tasks(dedupe) where phase!='CANCELLED'")
+        self.c.close()
+        self.c = ledger.db(Path(self.tmp.name))
+        self.addCleanup(self.c.close)
+        idx = {r[0] for r in self.c.execute("select name from sqlite_master where type='index'")}
+        self.assertNotIn("once_only", idx)
+        self.assertIn("once_per_job", idx)
+
+        # First LIVE run passes both routes
+        with self.c:
+            live1 = ledger.prepare(self.c, {"only": ROOM}, "LIVE", set())
+            ledger.control(self.c, "/confirm " + live1)
+        self.c.execute("update tasks set phase='PASS' where job=?", (live1,))
+        self.c.execute("update jobs set state='DONE' where id=?", (live1,))
+        self.c.commit()
+
+        # Normal /prepare skips already-sent rooms and legacy keys
+        legacy = {ledger.key("Example CTV", ROOM)}
+        with self.assertRaisesRegex(ValueError, "NO_NEW_ROOMS"):
+            ledger.prepare(self.c, {"only": ROOM}, "LIVE", legacy)
+
+        # /prepare_all queues ALL routes again (even PASS + legacy), awaiting /confirm
+        u = {
+            "update_id": 100,
+            "message": {"text": "/prepare_all", "from": {"id": 22}, "chat": {"id": 22, "type": "private"}},
+        }
+        with patch("listener.fetch", return_value=({"only": ROOM}, {})):
+            listener.process(self.c, u, "22", legacy)
+        live2 = ledger.current(self.c)
+        self.assertEqual(live2["state"], "PREPARED")
+        rows = self.c.execute("select phase, data from tasks where job=? order by id", (live2["id"],)).fetchall()
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(r["phase"] == "PENDING" and json.loads(r["data"]).get("resend") for r in rows))
+
+        # An interrupted task stuck in UPLOAD_STARTED must NOT be re-queued even by /prepare_all
+        first_task = self.c.execute("select id, data from tasks where job=? order by id limit 1", (live2["id"],)).fetchone()
+        stuck_group = json.loads(first_task["data"])["group"]
+        self.c.execute("update tasks set phase='UPLOAD_STARTED' where id=?", (first_task["id"],))
+        self.c.commit()
+        with self.c:
+            ledger.control(self.c, "/stop")
+        with self.c:
+            live3 = ledger.prepare(self.c, {"only": ROOM}, "LIVE", legacy, resend=True)
+        rem_groups = [
+            json.loads(r[0])["group"]
+            for r in self.c.execute("select data from tasks where job=?", (live3,)).fetchall()
+        ]
+        self.assertEqual(len(rem_groups), 1)
+        self.assertNotIn(stuck_group, rem_groups)
+
+        # Verify resend tx skips CAPTION_ALREADY_VISIBLE when old caption is still in DOM
+        old_cap_state = dict(
+            fallback=False,
+            visible=True,
+            editable=True,
+            online=True,
+            group="Test",
+            active=True,
+            draft="",
+            raw="",
+            preview=False,
+            rows=[dict(id="old_" + GID, q=["prior"], album=False, loading=0, status="Đã gửi", caption=True)],
+        )
+
+        class PickerStop(Exception):
+            pass
+
+        class FakePickerPage:
+            def __init__(self):
+                self.choosers = []
+
+            def js(self, expr, **_kw):
+                if "elementFromPoint" in expr:
+                    return dict(x=10, y=10, hit=True)
+                if "STR_SEND_PHOTO" in expr:
+                    raise PickerStop("reached_picker")
+                return old_cap_state
+
+            def call(self, _method, **_params):
+                return {}
+
+        with self.assertRaisesRegex(ValueError, "CAPTION_ALREADY_VISIBLE"):
+            transaction.picker(FakePickerPage(), dict(TX), [("a.jpg", "1"), ("b.jpg", "2")], lambda *_: None)
+        with self.assertRaisesRegex(PickerStop, "reached_picker"):
+            transaction.picker(
+                FakePickerPage(), dict(TX, resend=True), [("a.jpg", "1"), ("b.jpg", "2")], lambda *_: None
+            )
+
     def test_repo_hygiene(self):
         root = Path(__file__).resolve().parent.parent
         secret_patterns = [
